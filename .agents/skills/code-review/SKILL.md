@@ -1,50 +1,72 @@
 ---
 name: code-review
-description: Review code changes for material defects or audit repository consistency, specification conformance, and obsolete paths. Use for requested reviews or changes with meaningful correctness or integration risk.
+description: Review code changes for material defects or audit repository consistency, specification conformance, and obsolete paths. Use when the user requests a review or audit, or for an independent post-implementation risk review. Do not run automatically on routine local edits.
 ---
 
 # Code Review
 
-For a repository or revision-range consistency audit, follow [the audit guide](references/repository-consistency.md). Use its scope and evidence rules and apply the severity and reporting rules below. For findings about validation, retry, or error handling, consult the [programming guide](../../guides/anti-defensive-programming.md) when available.
+For a repository or revision-range consistency audit, follow [the audit guide](references/repository-consistency.md) for scope and evidence rules, and apply the severity and reporting rules below.
 
-For a change review, review the supplied change as an independent reader. Establish the base and candidate before evaluating findings. Use the user's stated base when provided. For a pull request, use its target and candidate diff. For uncommitted work, include the staged and unstaged changes relevant to the request and inspect relevant new files.
+## Mode Selection
 
-Apply existing requirements and settled design decisions. Verify candidate behavior through code, tests, and available reproduction evidence. Keep the review read-only unless the user also requests fixes or publication.
+- **Mode 1 — Review / Audit (default, read-only):** Do not edit files, commit, or mutate repository state unless the user explicitly asks for fixes or publication.
+- **Mode 2 — Applying Review Findings:** Only when the user asks to address findings. Independently verify each finding against the code, specification, and tests before editing; keep repairs scoped to the reviewed change unless the user expands scope.
 
 ## When to Request Independent Review
 
-- Request independent review when the user asks for it, when a material change affects architecture, public contracts, permissions, persistent state, concurrency, recovery, or interactions between components, or when a specific uncertainty benefits from a second assessment.
-- Base the decision on risk. Routine documentation, formatting, generated files, mechanical renames, straightforward test edits, and small fixes with focused coverage generally need targeted verification.
-- Default to reviewing the diff and the invariants it directly touches. Request architectural depth when the change crosses a consequential boundary or the design itself is in question.
-- Give the reviewer the exact diff or files, the intended behavior, affected boundaries and invariants, the requested depth, and any concrete question to resolve.
+- Request independent review when the user asks for it, when a material change affects architecture, public contracts, permissions, persistent state, concurrency, recovery, or cross-component interactions, or when a specific uncertainty warrants a second assessment.
+- Base review depth on risk. Routine documentation, formatting, generated files, mechanical renames, straightforward test edits, and small fixes with focused coverage need targeted verification rather than a full review.
+- Default to reviewing the diff and the invariants it directly touches. Expand to architectural depth when evidence connects another component or the design itself is in question.
+- Give an independent reviewer the exact diff or files, intended behavior, affected boundaries and invariants, requested depth, and any concrete question to resolve.
 
-## How to Review
+## Review Procedure
 
-1. Establish intended behavior, scope, and the invariants that must hold. Read the diff first, then consult the surrounding implementation, specifications, and tests needed to evaluate it.
-2. Trace the affected inputs, state changes, side effects, and error paths. Examine permissions, persistence, concurrency, recovery, performance, or observability when the change reaches those areas.
-3. Verify each potential issue against the code and expected behavior. Identify a credible trigger and resulting impact. Stop once the affected paths and constraints have been covered.
+1. **Establish the basis:** Identify base and candidate before evaluating findings. Use the user's stated base when provided; for a PR, use its target and candidate diff; for uncommitted work, include relevant staged, unstaged, and new files.
+2. **Trace real paths:** Read the diff first, then consult surrounding implementation, specifications, and tests. Trace affected inputs, state changes, side effects, error paths, permissions, persistence, concurrency, recovery, performance, or observability as applicable.
+3. **Verify before reporting (anti-false-positive gate):** Confirm every potential finding against actual symbol definitions, callers, contracts, and tests. Never report speculative edge cases (for example, assuming an upstream caller skips validation without checking the caller). Stop once affected paths and constraints are covered.
 
 ## What Qualifies as a Finding
 
-- In a change review, report issues the change introduces, makes materially worse, or must address to deliver the requested behavior. In a full audit, assess established defects in the requested scope even when they predate the target revision. For every finding, establish a concrete trigger, a meaningful effect, a connection to the change, and a proportionate remedy.
-- Raise an existing defect when the change worsens it or starts relying on the broken behavior. Keep speculative risks, preferences, cosmetic issues, and unrelated refactors out of the findings.
-- Treat review feedback as evidence to check. Confirm each finding against the code, specification, and tests before applying a fix. Explain disagreements when they materially affect correctness, scope, or the outcome.
+- In a change review, report issues the change introduces, makes materially worse, or must address to deliver the requested behavior. Raise an existing defect only when the change worsens it or starts relying on the broken behavior.
+- In a full audit, established defects in the requested scope qualify even when they predate the target revision.
+- Every finding must have a concrete trigger, a meaningful effect, a connection to the reviewed scope, and a proportionate minimal fix. Keep speculative risks, style preferences, cosmetic nitpicks, and unrelated refactors out of findings.
 
-## Severity and Reporting
+## Severity Levels
 
 | Priority | Use when |
 | --- | --- |
-| P0 | An exploitable security defect, data loss or corruption, an outage, or a critical workflow failure requires immediate action and has no reasonable workaround. |
-| P1 | A verified, high-impact problem in core behavior, architecture, reliability, permissions, data integrity, or a critical workflow must be fixed before merge. |
-| P2 | A concrete, non-blocking issue introduced or worsened by the change has a credible trigger and meaningful cost. |
-| P3 | A bounded optional improvement has a clear benefit. Include it only when the review calls for optional improvements or exhaustive feedback. |
+| P0 | Exploitable security defect, data loss or corruption, outage, or critical workflow failure with no reasonable workaround. |
+| P1 | Verified high-impact defect in core behavior, architecture, reliability, permissions, data integrity, or a critical workflow that must be fixed before merge. |
+| P2 | Concrete non-blocking issue introduced or worsened by the change with a credible trigger and meaningful cost. |
+| P3 | Bounded optional improvement with clear benefit. Include only when the user asks for optional improvements or exhaustive feedback. |
 
-- List findings in severity order. Give the file and line, triggering conditions, observed or demonstrable effect, why the change causes or worsens it, and the smallest appropriate fix.
-- Use **Discussion Needed** for a material unresolved decision about intended behavior, scope, architecture, or merge readiness. State the decision, the available evidence, and what depends on it.
-- A review can finish with zero findings. Report that outcome directly. Mention a remaining verification gap only if it materially changes confidence in the result. Keep praise, narration, and generic recommendations out of the findings.
+- Use P0 and P1 only when evidence establishes the severity and consequence.
+- A missing test warrants a finding only when you can name a specific concrete regression risk.
 
-## Applying review findings
+## Output Format
 
-- Use P0 and P1 only when the evidence establishes the severity and its consequences. A missing test warrants a finding when the review can name a specific regression risk. Keep optional work out of merge requirements.
-- An architectural review still follows the affected design, contracts, and invariants. Expand the scope when evidence connects another component to the change.
-- Confirm findings independently before fixing them. Keep each repair within the reviewed change unless the user expands the scope. Reopen a clean review when the diff or evidence materially changes.
+Report findings in severity order (`P0` -> `P3`). Keep praise, narration, and generic advice out of the output.
+
+```markdown
+## Review Basis
+- Base / Candidate: <ref or scope>
+
+## Findings
+- **[P1] <Short title>** — `<path>:<line>`
+  - **Trigger:** <Concrete input, state, or execution path>
+  - **Impact:** <Observed or demonstrable effect and why this change causes/worsens it>
+  - **Minimal fix:** <Smallest coherent remedy>
+
+## Discussion Needed
+- <Material unresolved decision on behavior, scope, architecture, or merge readiness; state available evidence and what depends on it. Omit section if none.>
+
+## Verification Gaps
+- <Only mention unverified checks that materially affect confidence. Omit section if none.>
+```
+
+- A review can finish with zero findings. Report `No actionable findings.` directly along with the review basis and any material verification gap.
+
+## Applying Review Findings (Mode 2)
+
+- Treat incoming review feedback as evidence to verify, not blind instructions. Confirm each finding against code, specs, and tests before changing code; explain disagreements when they materially affect correctness or scope.
+- Reopen a clean review when the diff or underlying evidence materially changes.

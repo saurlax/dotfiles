@@ -4,6 +4,7 @@
 [![Documentation](https://img.shields.io/badge/docs-reference-blue)]({{DOCS_URL}})
 [![Runtime](https://img.shields.io/badge/{{RUNTIME_BADGE_TEXT}}-blue)]({{RUNTIME_URL}})
 [![License](https://img.shields.io/badge/license-{{LICENSE_BADGE_TEXT}}-green)]({{LICENSE_PATH}})
+[![Community](https://img.shields.io/badge/community-join-4A154B)]({{COMMUNITY_URL}})
 
 {{PURPOSE_AND_AUDIENCE}}
 

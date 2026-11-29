@@ -1,38 +1,83 @@
 ---
 name: commit-push-pr
-description: Prepare focused Conventional Commits, push a branch, and open or update a GitHub pull request. Use when asked to commit, push, or hand off changes as a PR.
+description: Prepare focused Conventional Commits, push a branch, and open or update a GitHub pull request. Perform only the stages authorized by the user; a commit-only request does not include pushing or opening a PR. Use when asked to commit, push, or open/update a PR; use worktree-pr for isolated worktree setup.
 ---
 
-# Commit, push, and pull request
+# Commit, Push, and Pull Request
 
-## Determine the handoff
+## Hard Guardrails
 
-- Complete the stages requested by the user. A commit-only request ends after commit. A push-only request may publish an existing commit. A request to open a PR includes the needed branch, commit, and push. Merging, requesting reviews, and running deployments require their own authorization.
-- Reuse the branch and worktree associated with the task. Inspect branch status, staged and unstaged diffs, relevant new files, and the destination remote. Confirm materially ambiguous changes or destinations before publishing.
-- For GitHub, verify the authenticated account, host, and repository against the intended remote. Reuse the appropriate existing credential and finish independent local work if remote authorization is missing.
-- For a new PR, use a topic branch and confirm the target branch. Follow repository rules for protected branches and fork contributions.
+- Perform **only** the stages authorized by the user (`commit-only` ends after commit; `push-only` publishes an existing commit; opening a PR covers branch, commit, push, and PR creation). Merging, requesting reviews, creating issues, releasing, and deploying require explicit authorization.
+- **Never** run `git add -A` or `git add .` blindly; stage explicit paths only.
+- **Never** bypass hooks with `--no-verify`, create empty/duplicate commits, or add agent co-author trailers.
+- **Never** force-push by default or push directly to a protected default branch.
+- **Never** commit secrets, `.env` files, machine-specific configs, caches, logs, or temporary artifacts.
+- **Never** silently substitute browser automation or raw APIs when `gh` is unavailable or unauthenticated; finish authorized local work and report the missing prerequisite.
 
-## Validate and commit
+## 1. Inspect and Prepare
 
-- Follow the repository's checks. Reuse verified results while relevant inputs are unchanged. Follow any pre-push review gate required by the project. Use [code-review](../code-review/SKILL.md) when independent review is requested or warranted by risk.
-- Stage explicit paths for the requested change. Inspect the staged paths and diff, including files staged before the task. Keep unrelated edits, machine-specific configuration, credentials, caches, logs, and temporary outputs out of the commit. Run the staged whitespace check before committing.
-- Use an English Conventional Commit such as `fix(auth): reject expired sessions`. Use the repository's type and scope rules. Describe the outcome in the subject and add a body when a decision, compatibility impact, or migration needs explanation.
-- If a hook changes files, inspect the resulting diff and rerun affected checks. Keep relevant hooks enabled and preserve existing authorship.
+- Run `git status --short --branch`, inspect staged/unstaged diffs and untracked files, and check `git remote -v`.
+- When continuing a [worktree-pr](../worktree-pr/SKILL.md) task, stay in its worktree, branch, and PR base throughout this handoff; leave post-merge primary-checkout sync to `worktree-pr`.
+- For a new PR (or when on a detached HEAD or protected/default branch), create a concise descriptive topic branch (e.g., `feat/<topic>`, `fix/<topic>`) following repository rules. Confirm materially ambiguous changes or destinations before publishing.
+- For GitHub operations, verify target identity once per session/target:
+  ```bash
+  gh auth status --hostname <host>
+  gh repo view --json nameWithOwner,url,defaultBranchRef
+  ```
 
-## Push
+## 2. Validate and Commit
 
-- Confirm the remote, branch, and commit. For a new branch, push with upstream tracking. Use a normal push for a fast-forward update. Inspect divergent remote history before deciding how to integrate it.
-- Rewrite published history only when the user has authorized the specific rewrite. When replacing a branch, use `--force-with-lease` against the expected remote ref. If a push result is uncertain, check the remote ref before retrying.
+- Run the repository's applicable checks; reuse verified results while relevant inputs are unchanged. Do not start an independent [code-review](../code-review/SKILL.md) unless requested or required by the project's pre-push gate.
+- Run `git diff --check` before staging. Stage explicit paths, then verify staged content:
+  ```bash
+  git diff --cached --check
+  git diff --cached --stat
+  ```
+- Use an English Conventional Commit subject (`type(scope): imperative summary`, lowercase type, no trailing period, using the repository's type/scope rules). Add a body when rationale, compatibility impact, or migration steps matter.
+- For multiline commit messages, pass `-F <tmpfile>` using a temporary file **outside the repository** (e.g., OS temp directory) and remove it afterward so it cannot be accidentally staged or break shell escaping.
+- If a pre-commit hook modifies files, inspect the resulting diff, stage only intended changes, rerun affected checks, and preserve existing authorship.
+
+## 3. Push
+
+- Confirm remote, branch, and commit. For a new branch, push with upstream tracking:
+  ```bash
+  git push -u <remote> HEAD
+  ```
+- Use a normal push for fast-forward updates; inspect divergent remote history before integrating it.
+- Rewrite published history only when the specific rewrite is explicitly authorized, using `--force-with-lease` against the expected remote ref. If a push result is uncertain, check the remote ref before retrying.
 - Verify the remote head matches the intended commit.
 
-## Open or update a PR
+## 4. Open or Update a PR
 
-- Query for an open PR matching both the head and base. Update the existing PR when appropriate. Preserve its draft state unless the user asks to change it.
-- Use the base repository's PR title convention and template. Describe the observable result, impact, relevant verification, and compatibility or migration steps. Mark only verified checklist items and link the associated issue when applicable. Commit message conventions apply to PR titles when the repository says so.
-- For visual changes, attach representative screenshots when the repository requires them or they help reviewers assess the change. Check them for sensitive data before uploading. Use the authorized destination and reuse existing attachment links on PR edits.
-- For a multiline body, use the connector's structured body parameter or keep the body in a temporary file and pass it to `gh` with `--body-file`. Query for an existing PR before retrying an uncertain creation result.
-- Verify the PR URL, base, head, and draft state after publishing. Report current checks for the pushed commit. Tie review and validation results to the PR head they cover. When the user requests monitoring or remediation, follow the current head until the requested condition is reached. A new push calls for checking the new head.
+- Check for an existing open PR for the head/base before creating one:
+  ```bash
+  gh pr list --head <branch> --base <base> --state open --json number,url,state,isDraft,title
+  ```
+  Update the existing PR when present. Preserve draft state unless the user asks to change it.
+- **PR Title:** Follow the repository's convention (defaulting to Conventional Commit format). Describe the observable outcome for users/integrators rather than internal edits or work-log phrasing:
 
-## Report the result
+  | Too vague or implementation-led | Outcome-led summary |
+  | --- | --- |
+  | refine media previews | preview linked images, audio, and video in conversations |
+  | simplify proxy handling | allow proxied Web requests without local destination DNS |
+  | align session logic | reject expired sessions on token refresh |
 
-- Report the completed stages, branch and commit, push destination, PR link if applicable, and material check failures or blockers.
+- **PR Body:** Read the base branch's PR template when present; preserve required headings, remove empty placeholders (such as bare `Closes #`), link related issues, and mark only verified checklist items (human-review checkboxes require evidence from the human author). If no template exists, use this compact fallback:
+  ```markdown
+  ## Summary
+  - <Observable result, motivation, and material behavior or boundary changes>
+
+  ## Validation
+  - <Concrete verification performed and any material gap>
+  ```
+- For visual changes, attach representative screenshots when helpful or required; inspect them for sensitive data first and reuse existing attachment links on PR updates.
+- Always pass multiline PR bodies via `--body-file <tmpfile>` from a temp file **outside the repository** and delete the temp file afterward. Before retrying an uncertain creation result, query open PRs again.
+- Verify the PR URL, base, head, and draft state after publishing, and check `gh pr checks` once. Report CI as pending, passing, or failed; monitor or remediate only when requested, tying results to the exact pushed head SHA.
+
+## 5. Report the Result
+
+Report only the completed/requested stages:
+- Branch and commit SHA
+- Push destination (if pushed)
+- PR URL, title, base <- head, and draft state (if opened/updated)
+- Verification summary, current CI state, and any material blockers

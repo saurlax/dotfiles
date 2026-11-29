@@ -1,23 +1,30 @@
 ---
 name: test-writing
-description: Add or revise maintainable regression tests. Use when deciding whether a change needs a committed test, choosing test scope, or reducing flaky or slow coverage.
+description: Add, revise, or stabilize unit, integration, and regression tests. Use when writing tests for new behavior or bug fixes, deciding test scope, or fixing flaky or slow coverage.
 ---
 
-# Write regression tests
+# Write Maintainable Tests
 
-## Decide what to keep
+## 1. Decide Scope and Coverage
 
-1. Read the repository's testing guidance and the closest existing tests. Identify the behavior that previously failed or could regress and the existing coverage for it.
-2. Add or revise a test when the user or repository requires coverage, or when an existing test would miss a concrete regression. Extend the closest useful test when it can cover the behavior cleanly.
-3. Use the smallest test that exercises the relevant contract or normal entry point. Assert the observable result. Use existing test helpers and the smallest meaningful fixture.
+1. Read the repository's testing guidance and the closest existing tests before adding new files.
+2. Add or revise a test when the user or repository requires coverage, or when existing tests would miss a concrete behavior or regression. Extend the closest cohesive test file when it fits cleanly.
+3. Choose the smallest test level that exercises the real contract or normal entry point:
+   - Test pure business rules and edge combinations with fast unit tests.
+   - Use focused integration tests when behavior spans layers or trust boundaries.
+   - Reserve UI/E2E tests for core user journeys and interaction failures (request wiring, visible errors, permissions, recovery, navigation, keyboard behavior).
 
-## Keep the suite fast and repeatable
+## 2. Guardrails Against Brittle or Fake Tests
 
-- Keep setup concise, state isolated, and assertions focused. Use deterministic inputs and existing fakes or fixtures for dependencies that make the test unreliable.
-- Keep disposable smoke checks, exploratory scripts, and their artifacts outside the tracked suite. Report their result as verification.
-- Keep heavyweight end-to-end tests, cases that materially increase CI runtime, and tests that cannot run reliably out of commits. When behavior spans layers, prefer a focused integration test that exercises the relevant boundary.
-- Tell the user before introducing a new test dependency, large fixture, or materially heavier test workflow. Explain what regression it covers and what it adds to maintenance or CI.
+- **Assert observable contracts, not internal wiring.** Do not mock away the unit under test, assert internal call sequences that can legitimately change, or duplicate production logic inside mocks.
+- **Never weaken assertions or skip failing tests** (`skip`, `xfail`, loose matchers) to make a failing suite pass.
+- **Avoid flaky synchronization.** Wait for observable completion or state changes instead of fixed sleeps unless elapsed time itself is under test.
+- **Keep tests fast and isolated.** Use deterministic inputs, existing helpers, and the smallest meaningful fixture. Do not add standalone tests that merely mirror styling or incidental copy.
+- **Keep disposable checks out of commits.** Do not commit exploratory smoke scripts, ad-hoc logs, or heavyweight E2E suites that materially inflate CI runtime.
+- **Ask before adding test overhead.** Before introducing a new test dependency, large fixture, or heavier CI workflow, explain what regression it covers and its maintenance/CI cost.
 
-## Verify
+## 3. Verify
 
-Run the focused test with the normal repository command. For a bug fix, confirm it catches the reported regression when the earlier behavior can be reproduced safely. Check the final diff for temporary test files or outputs.
+- Run the focused test suite using the repository's normal command.
+- For a bug fix, confirm the new test reproduces the failure before the fix (when safely reproducible) and passes afterward.
+- Inspect `git status` and the final diff to ensure no temporary test files or artifacts remain. Report the exact commands run and any uncovered edge cases.
