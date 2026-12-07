@@ -22,7 +22,7 @@ description: Bootstrap a new software project, including the local checkout, fra
 Install the bundle matching the user's preference (defaulting to the full bundle unless the user maintains skills globally and asks for `AGENTS.md`-only or a narrower subset):
 
 1. Use the dotfiles source the user provides, or an available local checkout of [saurlax/dotfiles](https://github.com/saurlax/dotfiles). If no local checkout is available, retrieve one committed revision from the public repository and use that single revision for the whole bundle.
-2. Copy the selected tracked files: `AGENTS.md`, `.gitattributes` (merge if one already exists), selected skill directories under `.agents/skills/` (preserving `references/` and `assets/`), and `.agents/guides/` when included. Preserve relative paths between files.
+2. Copy the selected tracked files: `AGENTS.md`, `.gitattributes` (merge if one already exists), `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md` (tailor component options and project-specific references to the target repository), selected skill directories under `.agents/skills/` (preserving `references/` and `assets/`), and `.agents/guides/` when included. Preserve relative paths between files.
 3. Merge existing project instructions and preserve framework-managed blocks. Keep project-owned files intact and report any unresolved collision.
 4. Verify the destination inventory against the source revision: every selected skill has its `SKILL.md` and supporting files, and local relative links resolve cleanly.
 
