@@ -16,36 +16,48 @@ For a repository or revision-range consistency audit, follow [the audit guide](r
 
 - Request independent review when the user asks for it, when a material change affects architecture, public contracts, permissions, persistent state, concurrency, recovery, or cross-component interactions, or when a specific uncertainty warrants a second assessment.
 - Base review depth on risk. Routine documentation, formatting, generated files, mechanical renames, straightforward test edits, and small fixes with focused coverage need targeted verification rather than a full review.
-- Default to reviewing the diff and the invariants it directly touches. Expand to architectural depth when evidence connects another component or the design itself is in question.
+- Start with the diff and the invariants it touches. Follow affected contracts beyond the diff; expand to architectural depth when the design itself is in question.
 - Give an independent reviewer the exact diff or files, intended behavior, affected boundaries and invariants, requested depth, and any concrete question to resolve.
 
 ## Review Procedure
 
 1. **Establish the basis:** Identify base and candidate before evaluating findings. Use the user's stated base when provided; for a PR, use its target and candidate diff; for uncommitted work, include relevant staged, unstaged, and new files.
-2. **Trace real paths:** Read the diff first, then consult surrounding implementation, specifications, and tests. Trace affected inputs, state changes, side effects, error paths, permissions, persistence, concurrency, recovery, performance, or observability as applicable.
-3. **Verify before reporting (anti-false-positive gate):** Confirm every potential finding against actual symbol definitions, callers, contracts, and tests. Never report speculative edge cases (for example, assuming an upstream caller skips validation without checking the caller). Stop once affected paths and constraints are covered.
+2. **Trace contracts beyond the diff:** Read the surrounding implementation, specs, and tests. Trace affected inputs, side effects, permissions, persistence, performance, and observability as applicable.
+   - For changes to shared components, utilities, styles, or types, inspect every consumer across the repository, including unchanged callers and sibling apps or packages. Verify defaults, overflow and truncation, layout, and API assumptions at the call sites.
+   - For cross-layer or cross-language integrations, read the actual peer implementation. Check frontend error handling, SDK and wire contracts, and third-party behavior against the real producer; verify missing and unreachable cases there.
+3. **Walk the lifecycle:** For changed stateful or async behavior, explicitly check these five slices:
+   - **Cold cache / loading:** Mount before async data resolves; check whether a late render swaps the UI mid-input or loses focus or input.
+   - **Partial failure:** Let one query or service succeed while another fails; check what remains usable and how the failure is surfaced.
+   - **Round trips and toggles:** Trace `A → B → A` during debounce and transitions to and from `undefined` or `readOnly` where applicable.
+   - **Cache lifetime and recovery:** Trace inherited `staleTime` and cache policy. Verify stale failures or results can recover through explicit retry or revalidation without input edits or a page refresh.
+   - **Concurrency, cancellation, and superseding:** Check out-of-order completion. Superseded or cancelled requests must not overwrite newer state; defaults must fail closed where a safety or permission invariant requires it.
+4. **Check coupling and scope guards:** Flag branches keyed to external error text, CSS selectors that rely on a sibling's internal DOM order, and dynamic lookup or i18n keys that bypass static checks. Verify that local identifiers match only within their group or namespace and that path comparisons use canonical paths when symlink aliases affect identity.
+5. **Sweep observable invariants and leftovers:**
+   - **Accessibility:** Check actual announcement and keyboard behavior, not just attributes. Look for duplicate alerts or content missed when `role="alert"` is added after mount, hidden focus indicators, unintended focus traps, and tab order when all controls in a group are disabled.
+   - **Design system:** Verify semantic error foreground tokens against the applicable WCAG AA contrast criterion on their rendered backgrounds; accent or border tokens do not establish text contrast. Keep responsive breakpoints in the owning styling layer.
+   - **Closure and tests:** Check for unreachable branches, orphaned i18n keys, and unused props or CSS. Cover pure business rules and edge combinations exhaustively with fast unit tests; use UI and integration tests for core flows and boundary regressions.
+6. **Falsify before reporting:** Try to disprove each suspect against actual definitions, callers, guards, contracts, and tests. Drop candidates that the code disproves or the evidence cannot support. Stop once the affected paths and invariants are covered.
 
 ## What Qualifies as a Finding
 
 - In a change review, report issues the change introduces, makes materially worse, or must address to deliver the requested behavior. Raise an existing defect only when the change worsens it or starts relying on the broken behavior.
 - In a full audit, established defects in the requested scope qualify even when they predate the target revision.
-- Every finding must have a concrete trigger, a meaningful effect, a connection to the reviewed scope, and a proportionate minimal fix. Keep speculative risks, style preferences, cosmetic nitpicks, and unrelated refactors out of findings.
+- Every finding needs an exact `file:line`, a concrete trigger sequence or state path, an observable consequence tied to the reviewed change or audit scope, and the smallest coherent fix. Keep speculative risks, style preferences, cosmetic nitpicks, and unrelated refactors out of findings.
 
 ## Severity Levels
 
 | Priority | Use when |
 | --- | --- |
-| P0 | Exploitable security defect, data loss or corruption, outage, or critical workflow failure with no reasonable workaround. |
-| P1 | Verified high-impact defect in core behavior, architecture, reliability, permissions, data integrity, or a critical workflow that must be fixed before merge. |
-| P2 | Concrete non-blocking issue introduced or worsened by the change with a credible trigger and meaningful cost. |
-| P3 | Bounded optional improvement with clear benefit. Include only when the user asks for optional improvements or exhaustive feedback. |
+| P1 | Merge blocker: a security boundary violation, data loss or corruption, or a broken critical workflow or invariant. |
+| P2 | Demonstrable non-blocking functional defect, such as a cross-consumer regression, stale cache or broken recovery, or an accessibility failure. |
+| P3 | Concrete coupling, hygiene, or test weakness with a demonstrable maintenance cost or regression risk. |
 
-- Use P0 and P1 only when evidence establishes the severity and consequence.
+- Use P1 only when the evidence establishes the blocking consequence.
 - A missing test warrants a finding only when you can name a specific concrete regression risk.
 
 ## Output Format
 
-Report findings in severity order (`P0` -> `P3`). Keep praise, narration, and generic advice out of the output.
+Report findings in severity order (`P1` -> `P3`). Keep praise, narration, and generic advice out of the output.
 
 ```markdown
 ## Review Basis
@@ -53,9 +65,12 @@ Report findings in severity order (`P0` -> `P3`). Keep praise, narration, and ge
 
 ## Findings
 - **[P1] <Short title>** — `<path>:<line>`
-  - **Trigger:** <Concrete input, state, or execution path>
-  - **Impact:** <Observed or demonstrable effect and why this change causes/worsens it>
+  - **Trigger:** <Concrete sequence of inputs or states that reaches the defect>
+  - **Impact:** <Observable effect and its connection to the change or audit scope>
   - **Minimal fix:** <Smallest coherent remedy>
+
+## Audited & Confirmed Clean
+- <Critical boundary or invariant verified directly in code and the evidence that confirms it. Omit if none were confirmed.>
 
 ## Discussion Needed
 - <Material unresolved decision on behavior, scope, architecture, or merge readiness; state available evidence and what depends on it. Omit section if none.>
@@ -64,7 +79,7 @@ Report findings in severity order (`P0` -> `P3`). Keep praise, narration, and ge
 - <Only mention unverified checks that materially affect confidence. Omit section if none.>
 ```
 
-- A review can finish with zero findings. Report `No actionable findings.` directly along with the review basis and any material verification gap.
+- With zero findings, report `No actionable findings.` alongside the review basis, confirmed boundaries, and any material verification gaps. Name only paths actually verified; do not infer broader coverage.
 
 ## Applying Review Findings (Mode 2)
 

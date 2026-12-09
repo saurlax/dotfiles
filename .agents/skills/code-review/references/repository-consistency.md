@@ -49,11 +49,11 @@ Age, missing tests, TODOs, and zero-hit text searches are leads, not removal pro
 
 Try to falsify each candidate by checking for intentional isolation or compatibility constraints. Run only non-mutating checks during review-only audits (avoid formatters or gates that rewrite the worktree).
 
-Report the audited revision (`HEAD` SHA), baseline (or `full audit`), scope, commands run, and coverage limits. Never claim full coverage from sampling. Follow the main skill's `P0`–`P3` severity rules and include for each finding:
+Report the audited revision (`HEAD` SHA), baseline (or `full audit`), scope, commands run, and coverage limits. Never claim full coverage from sampling. Follow the main skill's `P1`–`P3` severity and reporting rules and include for each finding:
 
 - Stable ID, category, severity, and confidence.
 - Exact contract and implementation evidence (`path:line`).
-- Actual versus expected behavior and concrete impact.
+- Concrete trigger or state path, actual versus expected behavior, and observable impact.
 - Responsible owner and smallest coherent fix (plus removal proof or compatibility constraints where relevant).
 
 Keep unproven leads and unresolved design decisions separate from confirmed findings.
