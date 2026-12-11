@@ -17,6 +17,7 @@ description: Add, revise, or stabilize unit, integration, and regression tests. 
 ## 2. Guardrails Against Brittle or Fake Tests
 
 - **Assert observable contracts, not internal wiring.** Do not mock away the unit under test, assert internal call sequences that can legitimately change, or duplicate production logic inside mocks.
+- **Do not fabricate unrelated user actions to stand in for missing harness side effects.** When a test environment does not reproduce a runtime behavior (such as native blur on `disabled`), do not simulate it by focusing and blurring another control and asserting recovery from that state—doing so can lock in a bug such as focus stealing. Preserve the invariant directly and test the negative boundary (for example, that async settlement leaves focus untouched after the user moves elsewhere).
 - **Never weaken assertions or skip failing tests** (`skip`, `xfail`, loose matchers) to make a failing suite pass.
 - **Avoid flaky synchronization.** Wait for observable completion or state changes instead of fixed sleeps unless elapsed time itself is under test.
 - **Keep tests fast and isolated.** Use deterministic inputs, existing helpers, and the smallest meaningful fixture. Do not add standalone tests that merely mirror styling or incidental copy.
