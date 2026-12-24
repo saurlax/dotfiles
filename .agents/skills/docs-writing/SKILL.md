@@ -24,7 +24,7 @@ Consult the [anti-defensive writing guide](../../guides/anti-defensive-writing.m
 
 - Keep user guides focused on public behavior and actionable steps; keep research history and verification logs out of READMEs.
 - In architecture explanations, follow the main execution path and explain ownership or design decisions that affect outcomes. Use a compact Mermaid diagram when it clarifies a flow or relationship.
-- For README initialization in a new project, use the [README template](../create-project/assets/README.template.md) when available.
+- For a new README, use the project template when available. Otherwise cover purpose, setup, configuration, development commands, and technical references as applicable.
 
 ## 4. Preserve Navigation and Verify
 
