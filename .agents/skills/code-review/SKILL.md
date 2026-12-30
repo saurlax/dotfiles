@@ -19,6 +19,14 @@ For a repository or revision-range consistency audit, follow [the audit guide](r
 - Start with the diff and the invariants it touches. Follow affected contracts beyond the diff; expand to architectural depth when the design itself is in question.
 - Give an independent reviewer the exact diff or files, intended behavior, affected boundaries and invariants, requested depth, and any concrete question to resolve.
 
+## Review and Fix Loop
+
+1. **Assign separate agents.** The reviewer must have made no implementation or repair edits to the candidate. When the main agent implements, it delegates review to a read-only subagent. When the main agent coordinates and reviews, a worker makes all edits. If the reviewer edits the change, assign a different independent reviewer. A delegated reviewer returns findings to the coordinator and does not start another review loop.
+2. **Review the exact candidate.** Follow the review procedure below. For a review-only task, return the report and stop. When fixes are authorized, the coordinator runs the remaining steps without asking the user to initiate each round.
+3. **Verify and repair.** The implementer checks the findings against the affected paths, fixes confirmed issues, and runs focused checks. Return the updated revision or working diff, verification results, and evidence for any disputed findings to the reviewer.
+4. **Re-review after every repair.** Have the independent reviewer check the updated candidate against the original scope. Revisit each finding, test the reasoning behind disputed or dismissed items, and check the new diff for regressions. Repeat steps 3 and 4 while actionable findings remain. Any subsequent edit reopens review.
+5. **Close on evidence.** Record the reviewed candidate and the reviewer's explicit `No actionable findings.` result. If independent review is unavailable, a material disagreement remains, or progress requires a decision or permission, report the blocker and outstanding findings. Do not declare the change clean on the basis of self-review or a round limit. Before an authorized merge, verify the PR head still matches the reviewed candidate and required checks pass.
+
 ## Review Procedure
 
 1. **Establish the basis:** Identify base and candidate before evaluating findings. Use the user's stated base when provided; for a PR, use its target and candidate diff; for uncommitted work, include relevant staged, unstaged, and new files.
@@ -86,4 +94,4 @@ Report findings in severity order (`P1` -> `P3`). Keep praise, narration, and ge
 ## Applying Review Findings (Mode 2)
 
 - Treat incoming review feedback as evidence to verify, not blind instructions. Confirm each finding against code, specs, and tests before changing code; explain disagreements when they materially affect correctness or scope. When a finding suggests multiple remedies, choose the one that preserves the root invariant rather than patching its downstream symptom.
-- Reopen review before publishing whenever post-review fixes introduce or alter control flow, async/stateful behavior, or test assertions. Do not bundle unreviewed fixes directly into PR publication.
+- Return every repair to the independent reviewer through the [review and fix loop](#review-and-fix-loop) before publication. Preserve the user’s authorization boundaries for commits, pushes, PRs, and merges.

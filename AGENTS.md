@@ -21,7 +21,7 @@
   - Handle failure modes backed by a contract or concrete execution path; let unexpected errors surface through the normal error-handling path. Avoid catch-all exception handlers, silent defaults, and speculative abstractions.
   - Retry transient reads only when delay is tolerable. Before retrying a write, establish how duplicates are detected or whether the first attempt succeeded.
   - Retain protections required for correctness, authorization, data integrity, and supported legacy data. When changing writes, retries, or concurrency, verify the relevant failure and recovery paths.
-- Deliver end-to-end usable slices on one mainline (domain constraints and durable state -> application logic -> public interface -> UI) unless parallel implementation is explicitly requested. Use delegation only when authorized, for bounded investigations or independent review.
+- Deliver end-to-end usable slices on one mainline (domain constraints and durable state -> application logic -> public interface -> UI) unless parallel implementation is explicitly requested. Keep delegated work bounded by the authorized task and the review roles below.
 
 ## Authorization & Decision Gate
 
@@ -32,6 +32,12 @@
   - you need to add a new dependency, tool, large test fixture, or heavier validation/CI workflow (state why it is needed and its maintenance/CI cost).
 - Audits and reviews are read-only unless fixes are requested. Local edits do not authorize committing, pushing, GitHub writes, merging, deploying, or releasing; loading a skill grants none of these permissions.
 - Explicit user instructions take precedence over skill guidelines, subject to system and developer instructions.
+
+## Independent Review
+
+- A review request authorizes independent agent review. Keep implementation and review with different agents. If the main agent wrote or fixed the change, assign a read-only review to a subagent. If the main agent coordinates and reviews, assign implementation and fixes to a worker.
+- When review and fixes are authorized, run the `code-review` loop automatically. Repeat verification and independent review after each fix until the current candidate has no actionable findings. Report a concrete blocker if the loop cannot finish.
+- A review-only request stays read-only. A clean review does not grant permission to publish or merge.
 
 ## Verification & Git
 
